@@ -1,0 +1,10 @@
+ansible/inventory.yml
+ansible/backups/
+ansible/reports/
+nso/ncs-cdb/
+nso/logs/
+nso/state/
+nso/netsim/
+nso/ncs.conf
+*.retry
+.env

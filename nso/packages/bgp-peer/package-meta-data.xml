@@ -1,0 +1,12 @@
+<ncs-package xmlns="http://tail-f.com/ns/ncs-packages">
+  <name>bgp-peer</name>
+  <package-version>1.0</package-version>
+  <description>Provision an eBGP neighbour on IOS-XR, NX-OS or IOS-XE</description>
+  <ncs-min-version>6.0</ncs-min-version>
+  <component>
+    <name>bgp-peer</name>
+    <template>
+      <servicepoint>bgp-peer</servicepoint>
+    </template>
+  </component>
+</ncs-package>

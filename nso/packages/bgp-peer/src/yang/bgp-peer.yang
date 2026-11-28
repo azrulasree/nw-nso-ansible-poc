@@ -1,0 +1,52 @@
+module bgp-peer {
+  namespace "http://example.com/bgp-peer";
+  prefix bgp-peer;
+
+  import ietf-inet-types { prefix inet; }
+  import tailf-common    { prefix tailf; }
+  import tailf-ncs       { prefix ncs; }
+
+  description "eBGP neighbour service: one instance = one neighbour on one device.";
+
+  revision 2025-09-01 { description "Initial PoC version."; }
+
+  augment /ncs:services {
+    list bgp-peer {
+      key name;
+      uses ncs:service-data;
+      ncs:servicepoint "bgp-peer";
+
+      leaf name { type string; }
+
+      leaf device {
+        mandatory true;
+        type leafref { path "/ncs:devices/ncs:device/ncs:name"; }
+      }
+
+      leaf local-as {
+        mandatory true;
+        type uint32 { range "1..4294967295"; }
+      }
+
+      leaf neighbor-ip {
+        mandatory true;
+        type inet:ipv4-address;
+      }
+
+      leaf remote-as {
+        mandatory true;
+        type uint32 { range "1..4294967295"; }
+      }
+
+      leaf description {
+        type string { length "1..80"; }
+      }
+
+      leaf max-prefix {
+        type uint32;
+        default 1000;
+        tailf:info "Maximum prefixes accepted from this neighbour";
+      }
+    }
+  }
+}

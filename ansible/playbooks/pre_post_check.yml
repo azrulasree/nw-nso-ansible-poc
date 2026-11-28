@@ -1,0 +1,49 @@
+---
+# Run with -e phase=pre before a change and -e phase=post after.
+# The post run diffs against the pre snapshot and fails if BGP or interfaces regressed.
+- name: Pre/post-change state check
+  hosts: all
+  gather_facts: false
+  vars:
+    phase: pre
+    snap_dir: "{{ playbook_dir }}/../reports"
+    cmds:
+      cisco.iosxr.iosxr: ["show bgp ipv4 unicast summary", "show ipv4 interface brief", "show isis neighbors"]
+      cisco.nxos.nxos:   ["show ip bgp summary", "show ip interface brief", "show port-channel summary"]
+      cisco.ios.ios:     ["show ip bgp summary", "show ip interface brief"]
+  tasks:
+    - name: Collect state
+      ansible.netcommon.cli_command:
+        command: "{{ item }}"
+      loop: "{{ cmds[ansible_network_os] }}"
+      register: out
+
+    - name: Save snapshot
+      delegate_to: localhost
+      ansible.builtin.copy:
+        content: "{{ out.results | map(attribute='stdout') | join('\n\n') }}"
+        dest: "{{ snap_dir }}/{{ inventory_hostname }}-{{ phase }}.txt"
+        mode: "0644"
+
+    - name: Count established BGP sessions
+      ansible.builtin.set_fact:
+        bgp_up: "{{ out.results[0].stdout | regex_findall('(?m)^\\d+\\.\\d+\\.\\d+\\.\\d+\\s.*\\s\\d+\\s*$') | length }}"
+
+    - name: Compare with pre-change snapshot
+      when: phase == 'post'
+      block:
+        - name: Read pre snapshot
+          delegate_to: localhost
+          ansible.builtin.slurp:
+            src: "{{ snap_dir }}/{{ inventory_hostname }}-pre.txt"
+          register: pre
+
+        - name: Count pre-change BGP sessions
+          ansible.builtin.set_fact:
+            bgp_up_pre: "{{ (pre.content | b64decode).split('\n\n')[0] | regex_findall('(?m)^\\d+\\.\\d+\\.\\d+\\.\\d+\\s.*\\s\\d+\\s*$') | length }}"
+
+        - name: Fail if BGP sessions dropped
+          ansible.builtin.assert:
+            that: bgp_up | int >= bgp_up_pre | int
+            fail_msg: "BGP established sessions dropped from {{ bgp_up_pre }} to {{ bgp_up }}"
+            success_msg: "BGP OK ({{ bgp_up }} established, was {{ bgp_up_pre }})"

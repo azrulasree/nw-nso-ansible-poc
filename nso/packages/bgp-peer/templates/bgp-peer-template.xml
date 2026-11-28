@@ -1,0 +1,65 @@
+<config-template xmlns="http://tail-f.com/ns/config/1.0"
+                 servicepoint="bgp-peer">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <device>
+      <name>{/device}</name>
+      <config>
+
+        <!-- Cisco IOS-XR (cisco-iosxr-cli NED) -->
+        <router xmlns="http://tail-f.com/ned/cisco-ios-xr">
+          <bgp>
+            <bgp-no-instance>
+              <id>{/local-as}</id>
+              <neighbor>
+                <id>{/neighbor-ip}</id>
+                <remote-as>{/remote-as}</remote-as>
+                <description>{/description}</description>
+                <address-family>
+                  <ipv4>
+                    <unicast>
+                      <maximum-prefix>
+                        <max-prefix-limit>{/max-prefix}</max-prefix-limit>
+                      </maximum-prefix>
+                    </unicast>
+                  </ipv4>
+                </address-family>
+              </neighbor>
+            </bgp-no-instance>
+          </bgp>
+        </router>
+
+        <!-- Cisco NX-OS (cisco-nx-cli NED) -->
+        <router xmlns="http://tail-f.com/ned/cisco-nx">
+          <bgp>
+            <id>{/local-as}</id>
+            <neighbor>
+              <id>{/neighbor-ip}</id>
+              <remote-as>{/remote-as}</remote-as>
+              <description>{/description}</description>
+              <address-family>
+                <proto>ipv4</proto>
+                <type>unicast</type>
+                <maximum-prefix>
+                  <maximum>{/max-prefix}</maximum>
+                </maximum-prefix>
+              </address-family>
+            </neighbor>
+          </bgp>
+        </router>
+
+        <!-- Cisco IOS-XE (cisco-ios-cli NED) -->
+        <router xmlns="urn:ios">
+          <bgp>
+            <as-no>{/local-as}</as-no>
+            <neighbor>
+              <id>{/neighbor-ip}</id>
+              <remote-as>{/remote-as}</remote-as>
+              <description>{/description}</description>
+            </neighbor>
+          </bgp>
+        </router>
+
+      </config>
+    </device>
+  </devices>
+</config-template>

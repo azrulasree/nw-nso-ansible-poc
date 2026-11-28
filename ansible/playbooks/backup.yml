@@ -1,0 +1,24 @@
+---
+- name: Back up running configs (IOS-XR, NX-OS, IOS-XE)
+  hosts: all
+  gather_facts: false
+  vars:
+    backup_root: "{{ playbook_dir }}/../backups/{{ lookup('pipe', 'date +%Y%m%d-%H%M') }}"
+  tasks:
+    - name: IOS-XR backup
+      cisco.iosxr.iosxr_config:
+        backup: true
+        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
+      when: ansible_network_os == 'cisco.iosxr.iosxr'
+
+    - name: NX-OS backup
+      cisco.nxos.nxos_config:
+        backup: true
+        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
+      when: ansible_network_os == 'cisco.nxos.nxos'
+
+    - name: IOS-XE backup
+      cisco.ios.ios_config:
+        backup: true
+        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
+      when: ansible_network_os == 'cisco.ios.ios'
