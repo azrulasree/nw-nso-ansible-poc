@@ -1,0 +1,21 @@
+---
+# End-to-end gated change: pre-check -> backup -> NSO dry-run + commit -> post-check.
+# The post-check fails the run if any device regressed, and the report and NSO
+# rollback id go into the change record.
+#
+#   ansible-playbook playbooks/change.yml -e change_id=CHG-LAB-0042 -e service_file=vars/services/CHG-LAB-0042.yml -e commit=true
+- name: Pre-change checks
+  ansible.builtin.import_playbook: pre_post_check.yml
+  vars:
+    phase: pre
+
+- name: Backup before change
+  ansible.builtin.import_playbook: backup.yml
+
+- name: Provision through NSO
+  ansible.builtin.import_playbook: nso_provision.yml
+
+- name: Post-change checks
+  ansible.builtin.import_playbook: pre_post_check.yml
+  vars:
+    phase: post

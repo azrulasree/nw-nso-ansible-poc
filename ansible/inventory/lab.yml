@@ -1,0 +1,22 @@
+---
+# Lab inventory. Addresses are placeholders (RFC 5737); point them at your own lab.
+# Credentials come from the environment, never from this file:
+#   export LAB_USER=... LAB_PASS=...
+all:
+  vars:
+    ansible_connection: ansible.netcommon.network_cli
+    ansible_user: "{{ lookup('ansible.builtin.env', 'LAB_USER') }}"
+    ansible_password: "{{ lookup('ansible.builtin.env', 'LAB_PASS') }}"
+    offline: false
+  children:
+    iosxr:
+      hosts:
+        pe1: {ansible_host: 198.51.100.11}
+        pe2: {ansible_host: 198.51.100.12}
+    nxos:
+      hosts:
+        leaf1: {ansible_host: 198.51.100.21}
+        leaf2: {ansible_host: 198.51.100.22}
+    iosxe:
+      hosts:
+        ce1: {ansible_host: 198.51.100.31}

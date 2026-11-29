@@ -1,0 +1,12 @@
+<ncs-package xmlns="http://tail-f.com/ns/ncs-packages">
+  <name>vlan</name>
+  <package-version>1.0</package-version>
+  <description>L2 VLAN across several NX-OS / IOS-XE switches in one transaction, with trunks and an optional NX-OS SVI</description>
+  <ncs-min-version>6.0</ncs-min-version>
+  <component>
+    <name>vlan</name>
+    <template>
+      <servicepoint>vlan</servicepoint>
+    </template>
+  </component>
+</ncs-package>

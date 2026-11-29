@@ -1,3 +1,11 @@
+<!--
+  bgp-peer service template.
+  One template for three platforms: NSO applies only the block whose NED
+  namespace matches the target device and ignores the others.
+  XML paths follow the cisco-iosxr-cli-7.x, cisco-nx-cli-5.x and cisco-ios-cli-6.x
+  NEDs. To check them against your NED version, configure one neighbour by hand and run:
+    show running-config devices device pe1 config router bgp | display xml-template
+-->
 <config-template xmlns="http://tail-f.com/ns/config/1.0"
                  servicepoint="bgp-peer">
   <devices xmlns="http://tail-f.com/ns/ncs">
@@ -5,7 +13,7 @@
       <name>{/device}</name>
       <config>
 
-        <!-- Cisco IOS-XR (cisco-iosxr-cli NED) -->
+        <!-- Cisco IOS-XR. The route-policies must already exist (part of the base config). -->
         <router xmlns="http://tail-f.com/ned/cisco-ios-xr">
           <bgp>
             <bgp-no-instance>
@@ -17,8 +25,17 @@
                 <address-family>
                   <ipv4>
                     <unicast>
+                      <route-policy>
+                        <direction>in</direction>
+                        <name>{/route-policy-in}</name>
+                      </route-policy>
+                      <route-policy>
+                        <direction>out</direction>
+                        <name>{/route-policy-out}</name>
+                      </route-policy>
                       <maximum-prefix>
                         <max-prefix-limit>{/max-prefix}</max-prefix-limit>
+                        <threshold>75</threshold>
                       </maximum-prefix>
                     </unicast>
                   </ipv4>
@@ -28,7 +45,10 @@
           </bgp>
         </router>
 
-        <!-- Cisco NX-OS (cisco-nx-cli NED) -->
+        <!-- Cisco NX-OS -->
+        <feature xmlns="http://tail-f.com/ned/cisco-nx">
+          <bgp/>
+        </feature>
         <router xmlns="http://tail-f.com/ned/cisco-nx">
           <bgp>
             <id>{/local-as}</id>
@@ -41,13 +61,14 @@
                 <type>unicast</type>
                 <maximum-prefix>
                   <maximum>{/max-prefix}</maximum>
+                  <threshold>75</threshold>
                 </maximum-prefix>
               </address-family>
             </neighbor>
           </bgp>
         </router>
 
-        <!-- Cisco IOS-XE (cisco-ios-cli NED) -->
+        <!-- Cisco IOS-XE -->
         <router xmlns="urn:ios">
           <bgp>
             <as-no>{/local-as}</as-no>
@@ -56,6 +77,19 @@
               <remote-as>{/remote-as}</remote-as>
               <description>{/description}</description>
             </neighbor>
+            <address-family>
+              <ipv4>
+                <af>unicast</af>
+                <neighbor>
+                  <id>{/neighbor-ip}</id>
+                  <activate/>
+                  <maximum-prefix>
+                    <max-prefix-no>{/max-prefix}</max-prefix-no>
+                    <threshold>75</threshold>
+                  </maximum-prefix>
+                </neighbor>
+              </ipv4>
+            </address-family>
           </bgp>
         </router>
 

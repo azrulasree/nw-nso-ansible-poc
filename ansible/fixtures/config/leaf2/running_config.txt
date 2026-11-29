@@ -1,0 +1,68 @@
+!Command: show running-config
+!Running configuration last done at: Thu Nov 26 22:10:41 2026
+!Time: Fri Nov 27 09:02:13 2026
+
+version 10.3(4a) Bios:version
+hostname leaf2
+feature telnet
+feature tacacs+
+feature bgp
+feature interface-vlan
+feature lacp
+feature vpc
+
+username lab-break-glass password 5 <REDACTED> role network-admin
+banner motd ^
+Authorised access only. Lab device, activity is logged.
+^
+ip domain-name lab.example.net
+tacacs-server host 198.51.100.40 key 7 "<REDACTED>"
+aaa group server tacacs+ LAB-TACACS
+    server 198.51.100.40
+    use-vrf management
+aaa authentication login default group LAB-TACACS
+snmp-server community public group network-operator
+snmp-server user lab-snmp network-operator auth sha <REDACTED> priv aes-128 <REDACTED> localizedkey
+ntp server 198.51.100.60 prefer use-vrf management
+ntp server 198.51.100.61 use-vrf management
+
+vlan 1,100
+vlan 100
+  name LAB-APP
+
+vrf context management
+  ip route 0.0.0.0/0 198.51.100.1
+
+interface Vlan100
+  no shutdown
+  ip address 172.16.100.3/24
+
+interface Ethernet1/1
+  description CORE:pe2
+  no switchport
+  mtu 9216
+  ip address 10.0.22.2/30
+  no shutdown
+
+interface Ethernet1/49
+  description VPC-PEER-LINK
+  switchport
+  switchport mode trunk
+  switchport trunk allowed vlan 100
+
+interface mgmt0
+  vrf member management
+  ip address 198.51.100.22/24
+
+interface loopback0
+  ip address 10.255.1.2/32
+logging server 198.51.100.50 6 use-vrf management
+router bgp 65100
+  router-id 10.255.1.2
+  address-family ipv4 unicast
+    network 10.255.1.2/32
+  neighbor 10.0.22.1
+    remote-as 65000
+    description CORE:pe2
+    address-family ipv4 unicast
+      maximum-prefix 1000 75

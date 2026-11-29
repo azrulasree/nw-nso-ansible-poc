@@ -1,0 +1,34 @@
+---
+# Baseline hardening rules, one list per platform.
+# type: required  -> pattern must be present in the running config
+# type: forbidden -> pattern must NOT be present
+# severity: low | medium | high | critical  (high/critical failures fail the audit)
+compliance_rules:
+  iosxr:
+    - {id: MGT-01, severity: high, type: required, pattern: '^ssh server v2', description: SSH version 2 enabled}
+    - {id: MGT-02, severity: critical, type: forbidden, pattern: '^telnet ', description: Telnet server disabled}
+    - {id: MGT-03, severity: medium, type: required, pattern: '^ntp\n(?: .*\n)*? server ', description: At least one NTP server}
+    - {id: MGT-04, severity: medium, type: required, pattern: '^logging \d', description: Remote syslog server}
+    - {id: MGT-05, severity: low, type: required, pattern: '^banner (motd|login)', description: Login banner}
+    - {id: AAA-01, severity: high, type: required, pattern: '^aaa authentication login default group', description: AAA login via TACACS+}
+    - {id: SNMP-01, severity: critical, type: forbidden, pattern: '^snmp-server community (public|private)\b', description: No default SNMP communities}
+    - {id: SNMP-02, severity: medium, type: required, pattern: '^snmp-server group \S+ v3 priv', description: SNMPv3 with privacy}
+  nxos:
+    - {id: MGT-01, severity: high, type: forbidden, pattern: '^no feature ssh', description: SSH enabled}
+    - {id: MGT-02, severity: critical, type: forbidden, pattern: '^feature telnet', description: Telnet server disabled}
+    - {id: MGT-03, severity: medium, type: required, pattern: '^ntp server ', description: At least one NTP server}
+    - {id: MGT-04, severity: medium, type: required, pattern: '^logging server ', description: Remote syslog server}
+    - {id: MGT-05, severity: low, type: required, pattern: '^banner motd', description: Login banner}
+    - {id: AAA-01, severity: high, type: required, pattern: '^aaa authentication login default group', description: AAA login via TACACS+}
+    - {id: SNMP-01, severity: critical, type: forbidden, pattern: '^snmp-server community (public|private)\b', description: No default SNMP communities}
+    - {id: SNMP-02, severity: medium, type: required, pattern: '^snmp-server user \S+ \S+ auth sha\S* \S+ priv', description: SNMPv3 with privacy}
+  iosxe:
+    - {id: MGT-01, severity: high, type: required, pattern: '^ip ssh version 2', description: SSH version 2 enabled}
+    - {id: MGT-02, severity: critical, type: forbidden, pattern: '^ transport input .*telnet', description: Telnet disabled on VTY lines}
+    - {id: MGT-03, severity: medium, type: required, pattern: '^ntp server ', description: At least one NTP server}
+    - {id: MGT-04, severity: medium, type: required, pattern: '^logging host ', description: Remote syslog server}
+    - {id: MGT-05, severity: low, type: required, pattern: '^banner (motd|login)', description: Login banner}
+    - {id: MGT-06, severity: medium, type: required, pattern: '^service password-encryption', description: Password encryption service}
+    - {id: AAA-01, severity: high, type: required, pattern: '^aaa authentication login default group', description: AAA login via TACACS+}
+    - {id: SNMP-01, severity: critical, type: forbidden, pattern: '^snmp-server community (public|private)\b', description: No default SNMP communities}
+    - {id: SNMP-02, severity: medium, type: required, pattern: '^snmp-server group \S+ v3 priv', description: SNMPv3 with privacy}

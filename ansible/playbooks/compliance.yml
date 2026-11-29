@@ -1,28 +1,54 @@
 ---
-# Baseline hardening audit. Reports pass/fail per device; does not change config.
+# Read-only compliance audit against the baseline in vars/compliance_rules.yml.
+#
+#   ansible-playbook playbooks/compliance.yml                 # report only
+#   ansible-playbook playbooks/compliance.yml -e enforce=true # also fail non-compliant devices (for CI / scheduled runs)
+#
+# Never changes device config. Writes reports/compliance/<date>/report.md.
 - name: Compliance audit
   hosts: all
   gather_facts: false
+  vars_files:
+    - ../vars/compliance_rules.yml
   vars:
-    required:
-      cisco.iosxr.iosxr: ["ssh server v2", "ntp", "logging", "aaa authentication login"]
-      cisco.nxos.nxos:   ["feature ssh", "ntp server", "logging server", "aaa authentication login"]
-      cisco.ios.ios:     ["ip ssh version 2", "ntp server", "logging host", "service password-encryption"]
-    forbidden: ["telnet", "snmp-server community public", "snmp-server community private"]
+    enforce: false
+    run_dir: "{{ report_root }}/compliance/{{ now(fmt='%Y-%m-%d') }}"
   tasks:
-    - name: Get running config
-      ansible.netcommon.cli_command:
-        command: show running-config
-      register: rc
+    - name: Collect running config
+      ansible.builtin.include_tasks: tasks/collect.yml
+      vars:
+        collect_commands:
+          running_config: show running-config
+        fixture_set: config
 
-    - name: Evaluate
+    - name: Evaluate rules
       ansible.builtin.set_fact:
-        missing: "{{ required[ansible_network_os] | reject('in', rc.stdout) | list }}"
-        present_forbidden: "{{ forbidden | select('in', rc.stdout) | list }}"
+        audit: "{{ collected.running_config | netcheck_compliance(compliance_rules[platform]) }}"
 
-    - name: Report
+    - name: Show result
       ansible.builtin.debug:
         msg: >-
-          {{ inventory_hostname }}:
-          {{ 'PASS' if (missing | length == 0 and present_forbidden | length == 0) else 'FAIL' }}
-          | missing={{ missing }} | forbidden={{ present_forbidden }}
+          {{ audit.status }} ({{ audit.score }}%)
+          {{ audit.results | selectattr('result', 'equalto', 'FAIL') | map(attribute='id') | join(', ') }}
+
+    - name: Write compliance report
+      delegate_to: localhost
+      run_once: true
+      block:
+        - name: Create report folder
+          ansible.builtin.file:
+            path: "{{ run_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Render report
+          ansible.builtin.template:
+            src: compliance_report.md.j2
+            dest: "{{ run_dir }}/report.md"
+            mode: "0644"
+
+    - name: Enforce baseline
+      ansible.builtin.assert:
+        that: audit.status != 'FAIL'
+        fail_msg: "{{ inventory_hostname }} fails high/critical rules"
+      when: enforce | bool

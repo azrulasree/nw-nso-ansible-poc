@@ -1,0 +1,80 @@
+<!--
+  l3-interface template. Variables from Python: $MASK (dotted), $CIDR (a.b.c.d/len),
+  $SHUTDOWN (true|false). Only the block matching the device's NED is applied.
+-->
+<config-template xmlns="http://tail-f.com/ns/config/1.0">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <device>
+      <name>{/device}</name>
+      <config>
+
+        <!-- Cisco IOS-XR -->
+        <interface xmlns="http://tail-f.com/ned/cisco-ios-xr">
+          <?if {/if-type = 'GigabitEthernet'}?>
+          <GigabitEthernet>
+            <id>{/if-id}</id>
+            <description>{/description}</description>
+            <mtu>{/mtu}</mtu>
+            <ipv4><address><ip>{/ipv4-address}</ip><mask>{$MASK}</mask></address></ipv4>
+            <?if {$SHUTDOWN = 'true'}?><shutdown/><?else?><shutdown tags="delete"/><?end?>
+          </GigabitEthernet>
+          <?elif {/if-type = 'TenGigE'}?>
+          <TenGigE>
+            <id>{/if-id}</id>
+            <description>{/description}</description>
+            <mtu>{/mtu}</mtu>
+            <ipv4><address><ip>{/ipv4-address}</ip><mask>{$MASK}</mask></address></ipv4>
+            <?if {$SHUTDOWN = 'true'}?><shutdown/><?else?><shutdown tags="delete"/><?end?>
+          </TenGigE>
+          <?elif {/if-type = 'Loopback'}?>
+          <Loopback>
+            <id>{/if-id}</id>
+            <description>{/description}</description>
+            <ipv4><address><ip>{/ipv4-address}</ip><mask>{$MASK}</mask></address></ipv4>
+          </Loopback>
+          <?end?>
+        </interface>
+
+        <!-- Cisco NX-OS -->
+        <interface xmlns="http://tail-f.com/ned/cisco-nx">
+          <?if {/if-type = 'Ethernet'}?>
+          <Ethernet>
+            <name>{/if-id}</name>
+            <description>{/description}</description>
+            <enable><switchport>false</switchport></enable>
+            <mtu>{/mtu}</mtu>
+            <ip><address><ipaddr>{$CIDR}</ipaddr></address></ip>
+            <?if {$SHUTDOWN = 'true'}?><shutdown/><?else?><shutdown tags="delete"/><?end?>
+          </Ethernet>
+          <?elif {/if-type = 'Loopback'}?>
+          <loopback>
+            <name>{/if-id}</name>
+            <description>{/description}</description>
+            <ip><address><ipaddr>{$CIDR}</ipaddr></address></ip>
+          </loopback>
+          <?end?>
+        </interface>
+
+        <!-- Cisco IOS-XE -->
+        <interface xmlns="urn:ios">
+          <?if {/if-type = 'GigabitEthernet'}?>
+          <GigabitEthernet>
+            <name>{/if-id}</name>
+            <description>{/description}</description>
+            <mtu>{/mtu}</mtu>
+            <ip><address><primary><address>{/ipv4-address}</address><mask>{$MASK}</mask></primary></address></ip>
+            <?if {$SHUTDOWN = 'true'}?><shutdown/><?else?><shutdown tags="delete"/><?end?>
+          </GigabitEthernet>
+          <?elif {/if-type = 'Loopback'}?>
+          <Loopback>
+            <name>{/if-id}</name>
+            <description>{/description}</description>
+            <ip><address><primary><address>{/ipv4-address}</address><mask>{$MASK}</mask></primary></address></ip>
+          </Loopback>
+          <?end?>
+        </interface>
+
+      </config>
+    </device>
+  </devices>
+</config-template>

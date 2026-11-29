@@ -1,0 +1,7 @@
+---
+ansible_network_os: cisco.iosxr.iosxr
+platform: iosxr
+health_commands:
+  bgp: show bgp ipv4 unicast summary
+  interfaces: show ipv4 interface brief
+  isis: show isis neighbors

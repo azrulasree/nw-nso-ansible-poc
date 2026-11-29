@@ -1,0 +1,6 @@
+---
+ansible_network_os: cisco.nxos.nxos
+platform: nxos
+health_commands:
+  bgp: show ip bgp summary
+  interfaces: show ip interface brief

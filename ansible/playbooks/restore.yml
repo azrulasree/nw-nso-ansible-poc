@@ -1,0 +1,59 @@
+---
+# Restore one device from a backup taken by backup.yml.
+# This is Ansible's answer to NSO's one-command rollback, and the gap is visible:
+# you pick the file, copy it to the device and run a platform-specific replace.
+#
+#   ansible-playbook playbooks/restore.yml -l pe1 -e backup_file=backups/20261127-090000/pe1.cfg -e confirm=yes
+#
+# IOS-XR : commit replace via iosxr_config (atomic on the box)
+# NX-OS  : copy to bootflash, then 'configure replace' with commit verification
+# IOS-XE : copy to flash, then 'configure replace ... force'
+- name: Restore device config from backup
+  hosts: all
+  gather_facts: false
+  serial: 1
+  vars:
+    confirm: "no"
+    remote_name: "ansible-restore.cfg"
+  tasks:
+    - name: Refuse to run without a single target, a file and confirmation
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - backup_file is defined
+          - confirm == 'yes'
+        fail_msg: "Limit to one device (-l), pass -e backup_file=... and -e confirm=yes"
+
+    - name: IOS-XR - replace running config
+      cisco.iosxr.iosxr_config:
+        src: "{{ backup_file }}"
+        replace: config
+      when: platform == 'iosxr'
+
+    - name: NX-OS - copy file to bootflash
+      cisco.nxos.nxos_file_copy:
+        local_file: "{{ backup_file }}"
+        remote_file: "{{ remote_name }}"
+        file_system: "bootflash:"
+      when: platform == 'nxos'
+
+    - name: NX-OS - configure replace
+      cisco.nxos.nxos_command:
+        commands:
+          - "configure replace bootflash:{{ remote_name }} verbose"
+      register: nx_replace
+      changed_when: true
+      when: platform == 'nxos'
+
+    - name: IOS-XE - copy file to flash
+      ansible.netcommon.net_put:
+        src: "{{ backup_file }}"
+        dest: "flash:{{ remote_name }}"
+      when: platform == 'iosxe'
+
+    - name: IOS-XE - configure replace
+      cisco.ios.ios_command:
+        commands:
+          - "configure replace flash:{{ remote_name }} force"
+      changed_when: true
+      when: platform == 'iosxe'

@@ -1,4 +1,4 @@
-ansible/inventory.yml
+ansible/inventory/local.yml
 ansible/backups/
 ansible/reports/
 nso/ncs-cdb/
@@ -8,3 +8,8 @@ nso/netsim/
 nso/ncs.conf
 *.retry
 .env
+nso/packages/*/load-dir/
+nso/packages/*/python/**/__pycache__/
+__pycache__/
+.pytest_cache/
+.venv/

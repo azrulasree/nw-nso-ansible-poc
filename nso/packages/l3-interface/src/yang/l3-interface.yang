@@ -1,0 +1,80 @@
+module l3-interface {
+  namespace "http://example.com/l3-interface";
+  prefix l3-interface;
+
+  import ietf-inet-types { prefix inet; }
+  import tailf-common    { prefix tailf; }
+  import tailf-ncs       { prefix ncs; }
+
+  description
+    "Routed interface service. One instance owns one interface on one device.
+     Python computes the netmask (IOS-XR and IOS-XE want dotted masks, NX-OS
+     wants a prefix length) and checks the interface type fits the platform.";
+
+  revision 2025-09-15 { description "Initial PoC version."; }
+
+  typedef interface-type {
+    type enumeration {
+      enum GigabitEthernet { description "IOS-XR, IOS-XE"; }
+      enum TenGigE         { description "IOS-XR"; }
+      enum Ethernet        { description "NX-OS"; }
+      enum Loopback        { description "All platforms"; }
+    }
+  }
+
+  augment /ncs:services {
+    list l3-interface {
+      key name;
+      unique "device if-type if-id";
+      uses ncs:service-data;
+      ncs:servicepoint "l3-interface-servicepoint";
+
+      leaf name {
+        type string { pattern "[A-Za-z0-9._-]+"; }
+      }
+
+      leaf device {
+        mandatory true;
+        type leafref { path "/ncs:devices/ncs:device/ncs:name"; }
+      }
+
+      leaf if-type {
+        mandatory true;
+        type interface-type;
+      }
+
+      leaf if-id {
+        mandatory true;
+        type string { pattern "[0-9]+(/[0-9]+){0,3}"; }
+        tailf:info "Interface number, e.g. 0/0/0/3 (XR), 1/5 (NX-OS), 2 (XE)";
+      }
+
+      leaf description {
+        type string { length "1..120"; }
+      }
+
+      leaf ipv4-address {
+        mandatory true;
+        type inet:ipv4-address;
+      }
+
+      leaf prefix-length {
+        mandatory true;
+        type uint8 { range "8..32"; }
+        must "../if-type = 'Loopback' or . <= 31" {
+          error-message "/32 is only allowed on loopbacks";
+        }
+      }
+
+      leaf mtu {
+        type uint16 { range "1500..9216"; }
+        default 1500;
+      }
+
+      leaf admin-state {
+        type enumeration { enum up; enum down; }
+        default up;
+      }
+    }
+  }
+}
