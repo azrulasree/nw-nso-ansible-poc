@@ -1,24 +1,79 @@
 ---
+# Back up running configs from every device.
+#
+#   ansible-playbook playbooks/backup.yml
+#
+# Writes backups/<timestamp>/<device>.cfg plus a manifest with a checksum of the
+# normalised config (timestamps stripped), and updates backups/latest/.
+# A changed checksum between two runs means the config drifted.
 - name: Back up running configs (IOS-XR, NX-OS, IOS-XE)
   hosts: all
   gather_facts: false
   vars:
-    backup_root: "{{ playbook_dir }}/../backups/{{ lookup('pipe', 'date +%Y%m%d-%H%M') }}"
+    stamp: "{{ now(fmt='%Y%m%d-%H%M%S') }}"
   tasks:
-    - name: IOS-XR backup
-      cisco.iosxr.iosxr_config:
-        backup: true
-        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
-      when: ansible_network_os == 'cisco.iosxr.iosxr'
+    - name: Fix the run timestamp once for all devices
+      ansible.builtin.set_fact:
+        backup_dir: "{{ backup_root }}/{{ stamp }}"
+      run_once: true
 
-    - name: NX-OS backup
-      cisco.nxos.nxos_config:
-        backup: true
-        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
-      when: ansible_network_os == 'cisco.nxos.nxos'
+    - name: Collect running config
+      ansible.builtin.include_tasks: tasks/collect.yml
+      vars:
+        collect_commands:
+          running_config: show running-config
+        fixture_set: config
 
-    - name: IOS-XE backup
-      cisco.ios.ios_config:
-        backup: true
-        backup_options: { dir_path: "{{ backup_root }}", filename: "{{ inventory_hostname }}.cfg" }
-      when: ansible_network_os == 'cisco.ios.ios'
+    - name: Checksum the normalised config
+      ansible.builtin.set_fact:
+        config_sha: "{{ collected.running_config | netcheck_normalize_config | hash('sha256') }}"
+        previous_sha: >-
+          {{ lookup('ansible.builtin.file', backup_root ~ '/latest/' ~ inventory_hostname ~ '.sha256', errors='ignore')
+             | default('', true) | trim }}
+
+    - name: Write backup files
+      delegate_to: localhost
+      block:
+        - name: Create backup folders
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            mode: "0750"
+          loop:
+            - "{{ backup_dir }}"
+            - "{{ backup_root }}/latest"
+          run_once: true
+
+        - name: Save config
+          ansible.builtin.copy:
+            content: "{{ collected.running_config }}\n"
+            dest: "{{ item }}/{{ inventory_hostname }}.cfg"
+            mode: "0640"
+          loop:
+            - "{{ backup_dir }}"
+            - "{{ backup_root }}/latest"
+
+        - name: Save checksum
+          ansible.builtin.copy:
+            content: "{{ config_sha }}\n"
+            dest: "{{ backup_root }}/latest/{{ inventory_hostname }}.sha256"
+            mode: "0640"
+
+        - name: Write manifest
+          ansible.builtin.copy:
+            content: |
+              device,platform,sha256,changed_since_last_backup
+              {% for h in ansible_play_hosts | sort %}
+              {% set hv = hostvars[h] %}
+              {{ h }},{{ hv.platform }},{{ hv.config_sha }},{{ 'unknown' if not hv.previous_sha else (hv.previous_sha != hv.config_sha) | lower }}
+              {% endfor %}
+            dest: "{{ backup_dir }}/manifest.csv"
+            mode: "0640"
+          run_once: true
+
+    - name: Report drift
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'first backup' if not previous_sha
+             else 'config changed since last backup' if previous_sha != config_sha
+             else 'no change since last backup' }}

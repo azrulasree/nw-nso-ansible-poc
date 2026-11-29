@@ -1,0 +1,22 @@
+// Minimal stand-in for Cisco's tailf-ncs, so the service models can be
+// checked with pyang in CI without an NSO install. Not the real module.
+module tailf-ncs {
+  namespace "http://tail-f.com/ns/ncs";
+  prefix ncs;
+  description "Stub: only the nodes used by this repo.";
+  revision 2025-01-01 { description "stub"; }
+  extension servicepoint { argument name; }
+  grouping service-data {
+    description "stub";
+    leaf modified { type string; config false; description "stub"; }
+  }
+  container services { description "stub"; }
+  container devices {
+    description "stub";
+    list device {
+      key name;
+      description "stub";
+      leaf name { type string; description "stub"; }
+    }
+  }
+}

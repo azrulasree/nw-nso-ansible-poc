@@ -1,0 +1,12 @@
+<ncs-package xmlns="http://tail-f.com/ns/ncs-packages">
+  <name>l3-interface</name>
+  <package-version>1.0</package-version>
+  <description>Routed interface (description, IPv4, MTU, admin state) on IOS-XR, NX-OS or IOS-XE</description>
+  <ncs-min-version>6.0</ncs-min-version>
+  <component>
+    <name>l3-interface</name>
+    <application>
+      <python-class-name>l3_interface.main.Main</python-class-name>
+    </application>
+  </component>
+</ncs-package>

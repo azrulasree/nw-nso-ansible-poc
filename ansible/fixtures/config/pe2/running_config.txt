@@ -1,0 +1,93 @@
+Building configuration...
+!! IOS XR Configuration 7.9.2
+!! Last configuration change at Thu Nov 26 22:14:05 2026 by lab-automation
+!
+hostname pe2
+domain name lab.example.net
+logging 198.51.100.50 vrf MGMT severity informational
+logging source-interface MgmtEth0/RP0/CPU0/0
+banner motd ^
+Authorised access only. Lab device, activity is logged.
+^
+aaa group server tacacs+ LAB-TACACS
+ server 198.51.100.40
+!
+aaa authentication login default group LAB-TACACS local
+aaa authorization exec default group LAB-TACACS local
+tacacs-server host 198.51.100.40 port 49
+ key 7 <REDACTED>
+!
+username lab-break-glass
+ group root-lr
+ secret 10 <REDACTED>
+!
+vrf MGMT
+ address-family ipv4 unicast
+ !
+!
+ntp
+ server vrf MGMT 198.51.100.60 prefer
+ server vrf MGMT 198.51.100.61
+!
+interface Loopback0
+ ipv4 address 10.255.0.2 255.255.255.255
+!
+interface MgmtEth0/RP0/CPU0/0
+ vrf MGMT
+ ipv4 address 198.51.100.12 255.255.255.0
+!
+interface GigabitEthernet0/0/0/0
+ description CORE:pe1:Gi0/0/0/0
+ mtu 9216
+ ipv4 address 10.0.12.2 255.255.255.252
+!
+interface GigabitEthernet0/0/0/1
+ description DC:leaf2:Eth1/1
+ ipv4 address 10.0.22.1 255.255.255.252
+!
+router isis CORE
+ is-type level-2-only
+ net 49.0001.0102.5500.0002.00
+ address-family ipv4 unicast
+  metric-style wide
+ !
+ interface Loopback0
+  passive
+  address-family ipv4 unicast
+  !
+ !
+ interface GigabitEthernet0/0/0/0
+  point-to-point
+  address-family ipv4 unicast
+  !
+ !
+!
+route-policy PASS-ALL
+  pass
+end-policy
+!
+router bgp 65000
+ bgp router-id 10.255.0.2
+ address-family ipv4 unicast
+ !
+ neighbor 10.255.0.1
+  remote-as 65000
+  update-source Loopback0
+  address-family ipv4 unicast
+  !
+ !
+ neighbor 10.0.22.2
+  remote-as 65100
+  description DC:leaf2
+  address-family ipv4 unicast
+   route-policy PASS-ALL in
+   route-policy PASS-ALL out
+   maximum-prefix 1000 75
+  !
+ !
+!
+snmp-server group LAB-RO v3 priv
+snmp-server user lab-snmp LAB-RO v3 auth sha encrypted <REDACTED> priv aes 128 encrypted <REDACTED>
+ssh server v2
+ssh server vrf MGMT
+end

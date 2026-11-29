@@ -1,0 +1,8 @@
+---
+# Where reports and backups land (both git-ignored).
+report_root: "{{ (inventory_dir ~ '/../reports') | realpath }}"
+backup_root: "{{ (inventory_dir ~ '/../backups') | realpath }}"
+fixture_root: "{{ (inventory_dir ~ '/../fixtures') | realpath }}"
+
+# Post-check: warn if a neighbour's received prefixes drop by more than this.
+prefix_drop_pct: 20

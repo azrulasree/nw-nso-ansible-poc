@@ -1,0 +1,6 @@
+---
+ansible_network_os: cisco.ios.ios
+platform: iosxe
+health_commands:
+  bgp: show ip bgp summary
+  interfaces: show ip interface brief

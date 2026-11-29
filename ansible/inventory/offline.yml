@@ -1,0 +1,20 @@
+---
+# Same five devices, but every playbook reads recorded output from ansible/fixtures/
+# instead of logging in. Lets anyone run the full workflow with no lab:  make demo
+all:
+  vars:
+    ansible_connection: local
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    offline: true
+  children:
+    iosxr:
+      hosts:
+        pe1:
+        pe2:
+    nxos:
+      hosts:
+        leaf1:
+        leaf2:
+    iosxe:
+      hosts:
+        ce1:

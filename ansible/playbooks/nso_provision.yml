@@ -1,0 +1,86 @@
+---
+# Drive NSO from Ansible over RESTCONF, so operators keep one tool.
+# NSO still owns the transaction, the device diff and the rollback.
+#
+#   export NSO_URL=https://198.51.100.5:8888 NSO_USER=... NSO_PASS=...
+#   ansible-playbook playbooks/nso_provision.yml -e service_file=vars/services/CHG-LAB-0042.yml              # dry-run only
+#   ansible-playbook playbooks/nso_provision.yml -e service_file=vars/services/CHG-LAB-0042.yml -e commit=true
+#   ansible-playbook playbooks/nso_provision.yml -e rollback_id=10042                                       # undo
+- name: Provision services through Cisco NSO
+  hosts: localhost
+  gather_facts: false
+  vars:
+    nso_url: "{{ lookup('ansible.builtin.env', 'NSO_URL') | default('https://198.51.100.5:8888', true) }}"
+    nso_user: "{{ lookup('ansible.builtin.env', 'NSO_USER') }}"
+    nso_pass: "{{ lookup('ansible.builtin.env', 'NSO_PASS') }}"
+    change_id: ADHOC
+    commit: false
+    validate_certs: true
+    restconf_headers:
+      Content-Type: application/yang-data+json
+      Accept: application/yang-data+json
+  tasks:
+    - name: Load service definitions
+      ansible.builtin.include_vars:
+        file: "{{ service_file }}"
+      when: service_file is defined
+
+    - name: Dry-run - show the exact device CLI NSO would send
+      ansible.builtin.uri:
+        url: "{{ nso_url }}/restconf/data/tailf-ncs:services?dry-run=native"
+        method: PATCH
+        user: "{{ nso_user }}"
+        password: "{{ nso_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        headers: "{{ restconf_headers }}"
+        body_format: json
+        body: {tailf-ncs:services: "{{ nso_services }}"}
+        status_code: [200, 201, 204]
+      register: dry_run
+      when: rollback_id is not defined
+
+    - name: Print dry-run
+      ansible.builtin.debug:
+        var: dry_run.json['dry-run-result']
+      when: rollback_id is not defined
+
+    - name: Commit (one NSO transaction across all devices, labelled with the change id)
+      ansible.builtin.uri:
+        url: "{{ nso_url }}/restconf/data/tailf-ncs:services?label={{ change_id }}&comment={{ change_id | urlencode }}&rollback-id=true"
+        method: PATCH
+        user: "{{ nso_user }}"
+        password: "{{ nso_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        headers: "{{ restconf_headers }}"
+        body_format: json
+        body: {tailf-ncs:services: "{{ nso_services }}"}
+        status_code: [200, 201, 204]
+      register: committed
+      when:
+        - rollback_id is not defined
+        - commit | bool
+
+    - name: Record rollback id for the change record
+      ansible.builtin.debug:
+        msg: >-
+          Committed {{ change_id }}. Undo with: -e rollback_id={{
+          committed.json['tailf-restconf:result']['rollback']['id'] | default('see NSO rollback list') }}
+      when:
+        - rollback_id is not defined
+        - commit | bool
+
+    - name: Roll back - apply the rollback file NSO wrote for the change
+      ansible.builtin.uri:
+        url: "{{ nso_url }}/restconf/data/tailf-rollback:rollback-files/apply-rollback-file"
+        method: POST
+        user: "{{ nso_user }}"
+        password: "{{ nso_pass }}"
+        force_basic_auth: true
+        validate_certs: "{{ validate_certs }}"
+        headers: "{{ restconf_headers }}"
+        body_format: json
+        body: {input: {id: "{{ rollback_id | int }}"}}
+        status_code: [200, 204]
+      when: rollback_id is defined

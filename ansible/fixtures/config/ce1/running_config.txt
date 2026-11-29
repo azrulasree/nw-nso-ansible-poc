@@ -1,0 +1,68 @@
+Building configuration...
+
+Current configuration : 2214 bytes
+!
+! Last configuration change at 22:16:52 SGT Thu Nov 26 2026 by lab-automation
+!
+version 17.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname ce1
+!
+vrf definition MGMT
+ address-family ipv4
+ exit-address-family
+!
+aaa new-model
+aaa group server tacacs+ LAB-TACACS
+ server name LAB-TAC1
+aaa authentication login default group LAB-TACACS local
+aaa authorization exec default group LAB-TACACS local
+!
+ip domain name lab.example.net
+ip ssh version 2
+!
+username lab-break-glass privilege 15 secret 9 <REDACTED>
+!
+interface Loopback0
+ ip address 10.255.2.1 255.255.255.255
+!
+interface GigabitEthernet1
+ description WAN:pe1:Gi0/0/0/3
+ ip address 10.0.31.2 255.255.255.252
+!
+interface GigabitEthernet2
+ vrf forwarding MGMT
+ ip address 198.51.100.31 255.255.255.0
+!
+interface GigabitEthernet3
+ no ip address
+ shutdown
+!
+router bgp 65201
+ bgp router-id 10.255.2.1
+ bgp log-neighbor-changes
+ neighbor 10.0.31.1 remote-as 65000
+ neighbor 10.0.31.1 description WAN:pe1
+ !
+ address-family ipv4
+  network 10.255.2.1 mask 255.255.255.255
+  neighbor 10.0.31.1 activate
+  neighbor 10.0.31.1 maximum-prefix 1000 75
+ exit-address-family
+!
+logging host 198.51.100.50 vrf MGMT
+snmp-server group LAB-RO v3 priv
+snmp-server user lab-snmp LAB-RO v3 auth sha <REDACTED> priv aes 128 <REDACTED>
+tacacs server LAB-TAC1
+ address ipv4 198.51.100.40
+ key 7 <REDACTED>
+!
+ntp server vrf MGMT 198.51.100.60 prefer
+ntp server vrf MGMT 198.51.100.61
+!
+line vty 0 4
+ transport input ssh
+!
+end

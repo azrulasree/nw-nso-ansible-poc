@@ -1,49 +1,91 @@
 ---
-# Run with -e phase=pre before a change and -e phase=post after.
-# The post run diffs against the pre snapshot and fails if BGP or interfaces regressed.
-- name: Pre/post-change state check
+# Pre/post-change health check for IOS-XR, NX-OS and IOS-XE.
+#
+#   ansible-playbook playbooks/pre_post_check.yml -e phase=pre  -e change_id=CHG-1234
+#   ...make the change...
+#   ansible-playbook playbooks/pre_post_check.yml -e phase=post -e change_id=CHG-1234
+#
+# pre  : snapshot BGP, interface and IS-IS state per device (raw + parsed JSON)
+# post : snapshot again, diff against pre, write a Markdown report for the change
+#        record, and fail any device that regressed (BGP down, link down, IGP lost)
+- name: Pre/post-change health check
   hosts: all
   gather_facts: false
   vars:
     phase: pre
-    snap_dir: "{{ playbook_dir }}/../reports"
-    cmds:
-      cisco.iosxr.iosxr: ["show bgp ipv4 unicast summary", "show ipv4 interface brief", "show isis neighbors"]
-      cisco.nxos.nxos:   ["show ip bgp summary", "show ip interface brief", "show port-channel summary"]
-      cisco.ios.ios:     ["show ip bgp summary", "show ip interface brief"]
+    change_id: ADHOC
+    run_dir: "{{ report_root }}/{{ change_id }}"
   tasks:
-    - name: Collect state
-      ansible.netcommon.cli_command:
-        command: "{{ item }}"
-      loop: "{{ cmds[ansible_network_os] }}"
-      register: out
+    - name: Validate inputs
+      ansible.builtin.assert:
+        that:
+          - phase in ['pre', 'post']
+          - change_id is match('^[A-Za-z0-9._-]+$')
+        fail_msg: "Use -e phase=pre|post and a change_id made of letters, digits, '.', '_' or '-'"
+      run_once: true
 
-    - name: Save snapshot
-      delegate_to: localhost
-      ansible.builtin.copy:
-        content: "{{ out.results | map(attribute='stdout') | join('\n\n') }}"
-        dest: "{{ snap_dir }}/{{ inventory_hostname }}-{{ phase }}.txt"
-        mode: "0644"
+    - name: Collect health commands
+      ansible.builtin.include_tasks: tasks/collect.yml
+      vars:
+        collect_commands: "{{ health_commands }}"
+        fixture_set: "{{ phase }}"
 
-    - name: Count established BGP sessions
+    - name: Parse device state
       ansible.builtin.set_fact:
-        bgp_up: "{{ out.results[0].stdout | regex_findall('(?m)^\\d+\\.\\d+\\.\\d+\\.\\d+\\s.*\\s\\d+\\s*$') | length }}"
+        device_state: "{{ collected | netcheck_parse_state(platform) }}"
 
-    - name: Compare with pre-change snapshot
+    - name: Create report folder
+      ansible.builtin.file:
+        path: "{{ run_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Save raw output
+      ansible.builtin.copy:
+        content: |
+          {% for name, text in collected.items() %}
+          ===== {{ health_commands[name] }}
+          {{ text }}
+
+          {% endfor %}
+        dest: "{{ run_dir }}/{{ inventory_hostname }}-{{ phase }}.txt"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Save parsed state
+      ansible.builtin.copy:
+        content: "{{ device_state | to_nice_json }}\n"
+        dest: "{{ run_dir }}/{{ inventory_hostname }}-{{ phase }}.json"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Compare with the pre-change snapshot
       when: phase == 'post'
       block:
-        - name: Read pre snapshot
-          delegate_to: localhost
-          ansible.builtin.slurp:
-            src: "{{ snap_dir }}/{{ inventory_hostname }}-pre.txt"
-          register: pre
-
-        - name: Count pre-change BGP sessions
+        - name: Load pre-change state
           ansible.builtin.set_fact:
-            bgp_up_pre: "{{ (pre.content | b64decode).split('\n\n')[0] | regex_findall('(?m)^\\d+\\.\\d+\\.\\d+\\.\\d+\\s.*\\s\\d+\\s*$') | length }}"
+            pre_state: "{{ lookup('ansible.builtin.file', run_dir ~ '/' ~ inventory_hostname ~ '-pre.json') | from_json }}"
 
-        - name: Fail if BGP sessions dropped
+        - name: Diff pre vs post
+          ansible.builtin.set_fact:
+            check_result: "{{ pre_state | netcheck_compare(device_state, prefix_drop_pct | int) }}"
+
+        - name: Write change report
+          ansible.builtin.template:
+            src: pre_post_report.md.j2
+            dest: "{{ run_dir }}/report.md"
+            mode: "0644"
+          delegate_to: localhost
+          run_once: true
+
+        - name: Show result
+          ansible.builtin.debug:
+            msg: "{{ check_result.status }}: {{ check_result.findings | map(attribute='detail') | join('; ') | default('no changes', true) }}"
+
+        - name: Gate - fail devices that regressed
           ansible.builtin.assert:
-            that: bgp_up | int >= bgp_up_pre | int
-            fail_msg: "BGP established sessions dropped from {{ bgp_up_pre }} to {{ bgp_up }}"
-            success_msg: "BGP OK ({{ bgp_up }} established, was {{ bgp_up_pre }})"
+            that: check_result.status != 'FAIL'
+            fail_msg: "{{ inventory_hostname }} regressed after {{ change_id }}. See {{ run_dir }}/report.md"
+            success_msg: "{{ inventory_hostname }} {{ check_result.status }}"

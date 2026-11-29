@@ -1,0 +1,32 @@
+---
+# Collect command output into the fact `collected` ({name: text}).
+# Inputs:
+#   collect_commands: {name: "show ..."}
+#   fixture_set:      folder under ansible/fixtures used when offline (pre, post, config)
+- name: Reset collected output
+  ansible.builtin.set_fact:
+    collected: {}
+
+- name: Run show commands on the device
+  ansible.netcommon.cli_command:
+    command: "{{ item.value }}"
+  loop: "{{ collect_commands | dict2items }}"
+  loop_control:
+    label: "{{ item.value }}"
+  register: _live
+  when: not (offline | bool)
+
+- name: Store live output
+  ansible.builtin.set_fact:
+    collected: "{{ dict(_live.results | map(attribute='item.key') | zip(_live.results | map(attribute='stdout'))) }}"
+  when: not (offline | bool)
+
+- name: Read recorded output (offline mode)
+  ansible.builtin.set_fact:
+    collected: "{{ collected | combine({item.key: lookup('ansible.builtin.file', fixture_path)}) }}"
+  vars:
+    fixture_path: "{{ fixture_root }}/{{ fixture_set }}/{{ inventory_hostname }}/{{ item.key }}.txt"
+  loop: "{{ collect_commands | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: offline | bool

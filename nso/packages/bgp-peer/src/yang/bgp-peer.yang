@@ -8,6 +8,9 @@ module bgp-peer {
 
   description "eBGP neighbour service: one instance = one neighbour on one device.";
 
+  revision 2025-10-15 {
+    description "Route-policy leaves for IOS-XR eBGP; must-check on AS numbers.";
+  }
   revision 2025-09-01 { description "Initial PoC version."; }
 
   augment /ncs:services {
@@ -16,7 +19,10 @@ module bgp-peer {
       uses ncs:service-data;
       ncs:servicepoint "bgp-peer";
 
-      leaf name { type string; }
+      leaf name {
+        type string { pattern "[A-Za-z0-9._-]+"; }
+        tailf:info "Unique service name, e.g. pe1-ce1-CUST-A";
+      }
 
       leaf device {
         mandatory true;
@@ -36,14 +42,29 @@ module bgp-peer {
       leaf remote-as {
         mandatory true;
         type uint32 { range "1..4294967295"; }
+        must ". != ../local-as" {
+          error-message "bgp-peer is for eBGP: remote-as must differ from local-as";
+        }
       }
 
       leaf description {
         type string { length "1..80"; }
       }
 
+      leaf route-policy-in {
+        type string { pattern "[A-Za-z0-9_-]+"; }
+        default "PASS-ALL";
+        tailf:info "IOS-XR only: inbound route-policy (XR drops eBGP routes without one)";
+      }
+
+      leaf route-policy-out {
+        type string { pattern "[A-Za-z0-9_-]+"; }
+        default "PASS-ALL";
+        tailf:info "IOS-XR only: outbound route-policy";
+      }
+
       leaf max-prefix {
-        type uint32;
+        type uint32 { range "1..2000000"; }
         default 1000;
         tailf:info "Maximum prefixes accepted from this neighbour";
       }

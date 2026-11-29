@@ -1,0 +1,11 @@
+BGP summary information for VRF default, address family IPv4 Unicast
+BGP router identifier 10.255.1.1, local AS number 65100
+BGP table version is 31, IPv4 Unicast config peers 2, capable peers 2
+12 network entries and 18 paths using 2784 bytes of memory
+BGP attribute entries [6/1032], BGP AS path entries [2/12]
+BGP community entries [0/0], BGP clusterlist entries [0/0]
+
+Neighbor        V    AS    MsgRcvd    MsgSent   TblVer  InQ OutQ Up/Down  State/PfxRcd
+10.0.21.1       4 65000       1502       1499       31    0    0    1d01h 10
+10.0.23.1       4 65000       1498       1497       31    0    0    1d01h 10
+

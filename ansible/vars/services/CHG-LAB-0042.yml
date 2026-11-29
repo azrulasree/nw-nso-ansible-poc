@@ -1,0 +1,20 @@
+---
+# Change CHG-LAB-0042: turn up eBGP between pe1 and the new customer CE (ce1).
+# Pushed through NSO so the change is previewed, committed as one transaction
+# and can be rolled back in one step.
+nso_services:
+  bgp-peer:bgp-peer:
+    - name: pe1-ce1-CUST-A
+      device: pe1
+      local-as: 65000
+      neighbor-ip: 10.0.31.2
+      remote-as: 65201
+      description: CUST-A:ce1
+      max-prefix: 1000
+    - name: ce1-pe1-CUST-A
+      device: ce1
+      local-as: 65201
+      neighbor-ip: 10.0.31.1
+      remote-as: 65000
+      description: WAN:pe1
+      max-prefix: 1000

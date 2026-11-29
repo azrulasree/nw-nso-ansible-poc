@@ -1,0 +1,6 @@
+
+IS-IS CORE neighbors:
+System Id      Interface        SNPA           State Holdtime Type IETF-NSF
+pe2            Gi0/0/0/0        *PtoP*         Up    24       L2   Capable
+
+Total neighbor count: 1

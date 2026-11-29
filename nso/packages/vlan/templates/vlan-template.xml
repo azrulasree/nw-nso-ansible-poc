@@ -1,0 +1,76 @@
+<!--
+  vlan template. Iterates over /device; for each switch it creates the VLAN,
+  adds it to the listed trunks and, if requested, builds an NX-OS SVI.
+-->
+<config-template xmlns="http://tail-f.com/ns/config/1.0"
+                 servicepoint="vlan">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <?foreach {/device}?>
+    <device>
+      <name>{name}</name>
+      <config>
+
+        <!-- Cisco NX-OS -->
+        <vlan xmlns="http://tail-f.com/ned/cisco-nx">
+          <vlan-list>
+            <id>{/vlan-id}</id>
+            <name>{/name}</name>
+          </vlan-list>
+        </vlan>
+        <interface xmlns="http://tail-f.com/ned/cisco-nx">
+          <?foreach {trunk}?>
+          <?if {if-type = 'Ethernet'}?>
+          <Ethernet>
+            <name>{if-id}</name>
+            <switchport><trunk><allowed><vlan><ids>{/vlan-id}</ids></vlan></allowed></trunk></switchport>
+          </Ethernet>
+          <?elif {if-type = 'Port-channel'}?>
+          <port-channel>
+            <name>{if-id}</name>
+            <switchport><trunk><allowed><vlan><ids>{/vlan-id}</ids></vlan></allowed></trunk></switchport>
+          </port-channel>
+          <?end?>
+          <?end?>
+          <?if {svi}?>
+          <Vlan>
+            <name>{/vlan-id}</name>
+            <description>{/name}</description>
+            <ip><address><ipaddr>{svi/ipv4-cidr}</ipaddr></address></ip>
+            <shutdown tags="delete"/>
+          </Vlan>
+          <?end?>
+        </interface>
+        <?if {svi}?>
+        <feature xmlns="http://tail-f.com/ned/cisco-nx">
+          <interface-vlan/>
+        </feature>
+        <?end?>
+
+        <!-- Cisco IOS-XE (L2 switch) -->
+        <vlan xmlns="urn:ios">
+          <vlan-list>
+            <id>{/vlan-id}</id>
+            <name>{/name}</name>
+          </vlan-list>
+        </vlan>
+        <interface xmlns="urn:ios">
+          <?foreach {trunk}?>
+          <?if {if-type = 'GigabitEthernet'}?>
+          <GigabitEthernet>
+            <name>{if-id}</name>
+            <switchport><trunk><allowed><vlan><vlans>{/vlan-id}</vlans></vlan></allowed></trunk></switchport>
+          </GigabitEthernet>
+          <?elif {if-type = 'Port-channel'}?>
+          <Port-channel>
+            <name>{if-id}</name>
+            <switchport><trunk><allowed><vlan><vlans>{/vlan-id}</vlans></vlan></allowed></trunk></switchport>
+          </Port-channel>
+          <?end?>
+          <?end?>
+        </interface>
+
+      </config>
+    </device>
+    <?end?>
+  </devices>
+</config-template>

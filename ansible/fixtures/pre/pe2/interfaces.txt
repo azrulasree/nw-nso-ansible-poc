@@ -1,0 +1,6 @@
+Interface                      IP-Address      Status          Protocol Vrf-Name
+Loopback0                      10.255.0.2      Up              Up       default
+MgmtEth0/RP0/CPU0/0            198.51.100.12   Up              Up       MGMT
+GigabitEthernet0/0/0/0         10.0.12.2       Up              Up       default
+GigabitEthernet0/0/0/1         10.0.22.1       Up              Up       default
+GigabitEthernet0/0/0/2         10.0.23.1       Up              Up       default
